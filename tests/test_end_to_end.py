@@ -186,6 +186,13 @@ class UntrustedBook(unittest.TestCase):
         self.assertEqual(font_ranges(font(head + struct.pack(">III", 0, 0xFFFFFFFF, 0))), [(0, 0xFFFFFFFF)])
         self.assertIsNone(font_ranges(font(struct.pack(">HHIII", 12, 0, 0, 0, 0xFFFFFFFF))))
         self.assertIsNone(font_ranges(b"\0\1\0\0"))
+        # Many tables that overlap in the same bytes: the limit holds for all of them together.
+        count, groups = 60, 30_000
+        table = struct.pack(">HHIII", 12, 0, 0, 0, groups)
+        records = b"".join(struct.pack(">HHI", 3, 10, 4 + 8 * count + 16 * i) for i in range(count))
+        cmap = struct.pack(">HH", 0, count) + records + table * count + bytes(12 * groups)
+        data = b"\0\1\0\0" + struct.pack(">HHHH", 1, 16, 0, 0) + b"cmap" + struct.pack(">III", 0, 28, len(cmap)) + cmap
+        self.assertIsNone(font_ranges(data))
 
 
 class CleanBook(Case):

@@ -23,6 +23,8 @@ import zipfile
 import epublib as lib
 
 FONT = (".otf", ".ttf", ".woff", ".woff2")
+MAX_FONT_BYTES = 64_000_000
+MAX_FONT_RANGES = 100_000       # in all tables together; the largest real fonts stay far below
 
 
 def font_ranges(data):
@@ -37,23 +39,24 @@ def font_ranges(data):
                   for i in range(struct.unpack(">H", data[4:6])[0])}
         base = tables[b"cmap"][0]
         count = struct.unpack(">H", data[base + 2:base + 4])[0]
-        if count > 64:
-            return None
-        ranges = []
+        ranges, seen = [], set()
         for i in range(count):
             platform, _, offset = struct.unpack(">HHI", data[base + 4 + 8 * i:base + 12 + 8 * i])
             t = base + offset
-            kind = struct.unpack(">H", data[t:t + 2])[0]
-            if platform not in (0, 3):
+            if platform not in (0, 3) or t in seen:
                 continue
+            seen.add(t)
+            kind = struct.unpack(">H", data[t:t + 2])[0]
             if kind == 4:
                 n = struct.unpack(">H", data[t + 6:t + 8])[0] // 2
+                if len(ranges) + n > MAX_FONT_RANGES:
+                    return None
                 ends = struct.unpack(f">{n}H", data[t + 14:t + 14 + 2 * n])
                 begins = struct.unpack(f">{n}H", data[t + 16 + 2 * n:t + 16 + 4 * n])
                 ranges += zip(begins, ends)
             elif kind == 12:
                 groups = struct.unpack(">I", data[t + 12:t + 16])[0]
-                if groups * 12 > len(data):
+                if len(ranges) + groups > MAX_FONT_RANGES:
                     return None
                 ranges += [struct.unpack(">II", data[t + 16 + 12 * g:t + 24 + 12 * g]) for g in range(groups)]
         return ranges or None
@@ -74,10 +77,11 @@ def useless_fonts(book, text, mode):
         if mode == "drop":
             out[name] = "removed on request"
             continue
-        ranges = None if name in book.obfuscated else font_ranges(book.zip.read(name))
+        readable = name not in book.obfuscated and book.zip.getinfo(name).file_size <= MAX_FONT_BYTES
+        ranges = font_ranges(book.zip.read(name)) if readable else None
         missing = sorted(c for c in needed if not any(a <= ord(c) <= b for a, b in ranges or ()))
         if ranges is None:
-            out[name] = "coverage cannot be read (compressed or obfuscated font)"
+            out[name] = "coverage cannot be read (compressed, obfuscated or damaged font)"
         elif missing:
             out[name] = f"no glyphs for {len(missing)} letters: {''.join(missing[:12])}"
     return out
