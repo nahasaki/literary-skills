@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.zip
+*.skill
+# Books and working folders do not belong in this repository
+*.epub
+/work/

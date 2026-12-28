@@ -1,0 +1,214 @@
+"""End-to-end tests: python3 -m unittest discover -s tests -v"""
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+
+import sample_books
+
+SCRIPTS = pathlib.Path(__file__).resolve().parents[1] / "skills" / "book-translation" / "scripts"
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = pathlib.Path(folder.name)
+        self.book, self.work, self.out = self.dir / "book.epub", self.dir / "work", self.dir / "book.uk.epub"
+
+    def run_script(self, name, *args, ok=True):
+        r = subprocess.run([sys.executable, "-B", str(SCRIPTS / name), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
+        text = r.stdout + r.stderr
+        self.assertEqual(r.returncode == 0, ok, text)
+        self.assertNotIn("Traceback", text)
+        return text
+
+    def translate(self, make, drafts):
+        make(self.book)
+        self.run_script("extract.py", self.book, self.work, "--to", "uk")
+        for number, text in drafts.items():
+            (self.work / "draft" / f"{number}.txt").write_text(text, "utf-8")
+            self.run_script("merge.py", self.work, number)
+
+    def target(self, number):
+        return next((self.work / "target").glob(f"{number}-*.txt"))
+
+    def edit(self, number, old, new):
+        path = self.target(number)
+        text = path.read_text("utf-8")
+        self.assertIn(old, text)
+        path.write_text(text.replace(old, new), "utf-8")
+
+    def build(self, *args):
+        text = self.run_script("build.py", self.work, self.out, *args)
+        self.zip = zipfile.ZipFile(self.out)
+        self.addCleanup(self.zip.close)
+        return text
+
+    def read(self, name):
+        return self.zip.read("OPS/" + name).decode("utf-8")
+
+
+class ConvertedBook(Case):
+    def setUp(self):
+        super().setUp()
+        self.translate(sample_books.converted_book, sample_books.CONVERTED)
+
+    def test_whole_process(self):
+        original = self.book.read_bytes()
+        self.run_script("check.py", self.work)
+        self.assertIn("latin.ttf: no glyphs", self.build())
+        self.assertIn("OK", self.run_script("verify.py", self.work, self.out, "--no-external"))
+        self.assertEqual(original, self.book.read_bytes())
+        page = self.read("ch-2.xhtml")
+        self.assertIn('<p class="p1">Вона дочекалася, поки стихнуть кроки.</p>\n<p class="p1">— Колись налічиш', page)
+        self.assertIn("<dc:language>uk</dc:language>", self.read("content.opf"))
+        self.assertIn('opf:file-as="Тест, Анна"', self.read("content.opf"))
+        self.assertNotIn("sample-1", self.read("content.opf") + self.read("toc.ncx"))
+        self.assertNotIn("7 9 10 8", self.read("ch-4.xhtml"))
+        self.assertNotIn("@font-face", self.read("style.css"))
+        self.assertNotIn("OPS/fonts/latin.ttf", self.zip.namelist())
+
+    def test_story_stays_in_one_chapter_file(self):
+        self.assertRegex(self.target("02").read_text("utf-8"), r"(?s)^1:1\|.*\n2:3\|")
+
+    def test_layout_repair(self):
+        self.build()
+        report = self.run_script("layout.py", self.out)
+        self.assertIn("--join 1-2", report)
+        self.assertIn("--link-contents 0", report)
+        better = self.dir / "better.epub"
+        self.run_script("layout.py", self.out, better, "--join", "1-2", "--link-contents", 0)
+        self.assertIn("OK", self.run_script("verify.py", self.work, better, "--no-external"))
+        with zipfile.ZipFile(better) as z:
+            self.assertNotIn("OPS/ch-2.xhtml", z.namelist())
+            self.assertIn('href="ch-1.xhtml#s1"', z.read("OPS/ch-0.xhtml").decode())
+
+    def test_lost_paragraph_is_caught(self):
+        """Lost in the draft, in the translated file, and in the finished book."""
+        draft = self.work / "draft" / "03.txt"
+        draft.write_text(re.sub(r"(?m)^2 .*\n", "", draft.read_text("utf-8")), "utf-8")
+        self.assertIn("missing: 3:2", self.run_script("merge.py", self.work, "03", "--force", ok=False))
+        self.build()
+        broken = self.dir / "broken.epub"
+        with zipfile.ZipFile(broken, "w") as z:
+            for i in self.zip.infolist():
+                data = self.zip.read(i)
+                if i.filename.endswith("ch-3.xhtml"):
+                    data = re.sub(r'<p class="p1">Туди.*?</p>\n', "", data.decode()).encode()
+                z.writestr(i, data)
+        report = self.run_script("verify.py", self.work, broken, "--no-external", ok=False)
+        self.assertIn("text of the new book differs", report)
+        self.assertIn("<p> elements: expected", report)
+        path = self.target("03")
+        path.write_text(re.sub(r"(?m)^3:2\|.*\n", "", path.read_text("utf-8")), "utf-8")
+        self.assertIn("missing units: 3:2", self.run_script("check.py", self.work, "03", ok=False))
+        self.run_script("build.py", self.work, self.out, ok=False)
+
+    def test_paragraph_missing_from_source_is_caught(self):
+        self.build()
+        for folder in ("source", "target"):
+            path = next((self.work / folder).glob("03-*.txt"))
+            path.write_text(re.sub(r"(?m)^3:2\|.*\n", "", path.read_text("utf-8")), "utf-8")
+        self.assertIn("missing from source/", self.run_script("verify.py", self.work, self.out, "--no-external", ok=False))
+
+    def test_merge_keeps_edited_file(self):
+        self.assertIn("exists", self.run_script("merge.py", self.work, "03", ok=False))
+
+    def test_editor_notes(self):
+        notes, decisions = self.dir / "notes.txt", self.dir / "decisions.txt"
+        notes.write_text("3:2|Туди ніхто не платив|Туди везли задарма|ритм\n3:3|Стрибай|Сідай|гра слів\n1:1|x|y|\n", "utf-8")
+        self.assertIn("decisions file", self.run_script("apply_notes.py", self.work, "03", notes, ok=False))
+        decisions.write_text("-3:3|Стрибай\n", "utf-8")
+        self.assertIn("nothing written", self.run_script("apply_notes.py", self.work, "03", notes, decisions, ok=False))
+        self.assertIn("Туди ніхто не платив", self.target("03").read_text("utf-8"))
+        decisions.write_text("# checked\n-3:3|Стрибай\n-1:1\n", "utf-8")
+        self.run_script("apply_notes.py", self.work, "03", notes, decisions)
+        text = self.target("03").read_text("utf-8")
+        self.assertIn("Туди везли задарма", text)
+        self.assertIn("— Стрибай", text)
+        self.assertIn("corrections applied: 1", self.run_script("check.py", self.work))
+
+    def test_editor_copy_has_no_source_text(self):
+        self.run_script("render.py", self.work, "02", "--editor")
+        text = (self.work / "editor" / "02.txt").read_text("utf-8")
+        self.assertIn("[1:2] ДОГЛЯДАЧ", text)
+        self.assertNotIn("KEEPER", text)
+        self.run_script("render.py", self.work, "02")
+
+    def test_mistakes_are_reported(self):
+        self.edit("02", "</em>", "")
+        self.edit("02", "Колись", "Колысь")
+        report = self.run_script("check.py", self.work, "02", ok=False)
+        self.assertIn("<em> is not closed", report)
+        self.assertIn("letters foreign to 'uk': ы", report)
+
+    def test_untranslated_text_is_noticed(self):
+        self.edit("02", "Уранці нагорі була", "In the morning there was")
+        self.assertIn("source words left: in the morning there", self.run_script("check.py", self.work, "02"))
+
+    def test_partial_build(self):
+        self.target("03").unlink()
+        self.run_script("build.py", self.work, self.out, ok=False)
+        self.assertIn("PARTIAL", self.build("--partial"))
+        self.assertIn("ДОГЛЯДАЧ", self.read("ch-1.xhtml"))
+        self.assertIn("Nobody paid", self.read("ch-3.xhtml"))
+
+    def test_original_is_never_overwritten(self):
+        self.run_script("build.py", self.work, self.book, ok=False)
+
+
+class CleanBook(Case):
+    def test_whole_process(self):
+        self.translate(sample_books.clean_book, sample_books.CLEAN)
+        self.run_script("check.py", self.work)
+        self.build()
+        self.assertIn("OK", self.run_script("verify.py", self.work, self.out, "--no-external"))
+        page = self.read("ch1.xhtml")
+        self.assertIn('<p><span class="calibre3">— Хто помер? — спитав Оскар.</span></p>\n<p><span class="calibre3">Пекар', page)
+        self.assertIn('xml:lang="uk" lang="uk"', page)
+        self.assertIn('<p lang="fr">Bonne nuit', page)
+        self.assertIn('alt="Мапа села"', page)
+        ET.fromstring(page.encode())            # no DOCTYPE, so named entities would stop a strict reader
+        self.assertNotIn("identical", self.run_script("check.py", self.work, "01"))     # the French line is marked as French
+        self.run_script("render.py", self.work, "01")
+        preview = next((self.work / "preview").glob("01-*.html")).read_text("utf-8")
+        self.assertIn("[Мапа села]", preview)
+        self.assertIn("Раз — для річки,<br/>", preview)
+        self.assertIn("Тихий дзвін</a>", self.read("nav.xhtml"))
+        self.assertIn("<title>Тихий дзвін</title>", page)
+
+    def test_named_entity_is_an_error(self):
+        self.translate(sample_books.clean_book, sample_books.CLEAN)
+        self.build()
+        broken = self.dir / "broken.epub"
+        with zipfile.ZipFile(broken, "w") as z:
+            for i in self.zip.infolist():
+                z.writestr(i, self.zip.read(i).replace(b"&#160;", b"&nbsp;"))
+        self.assertIn("named entities", self.run_script("verify.py", self.work, broken, "--no-external", ok=False))
+
+    def test_wrong_document_number_gets_a_hint(self):
+        self.translate(sample_books.clean_book, {})
+        (self.work / "draft" / "01.txt").write_text(sample_books.CLEAN["01"].replace("@0", "@1"), "utf-8")
+        self.assertIn("need these headers in the draft: @0", self.run_script("merge.py", self.work, "01", ok=False))
+
+    def test_lost_footnote_link_is_an_error(self):
+        self.translate(sample_books.clean_book, sample_books.CLEAN)
+        path = self.target("01")
+        path.write_text(re.sub(r"<a epub.*?</a>", "", path.read_text("utf-8")), "utf-8")
+        self.assertIn("link, anchor or image changed", self.run_script("check.py", self.work, "01", ok=False))
+
+    def test_protected_book_is_refused(self):
+        sample_books.clean_book(self.book)
+        with zipfile.ZipFile(self.book, "a") as z:
+            z.writestr("META-INF/encryption.xml", '<encryption xmlns:e="http://www.w3.org/2001/04/xmlenc#"><e:EncryptedData><e:EncryptionMethod Algorithm="aes"/>'
+                       '<e:CipherData><e:CipherReference URI="OPS/ch1.xhtml"/></e:CipherData></e:EncryptedData></encryption>')
+        self.assertIn("DRM-protected", self.run_script("extract.py", self.book, self.work, "--to", "uk", ok=False))
+
+
+if __name__ == "__main__":
+    unittest.main()
