@@ -25,16 +25,22 @@ import epublib as lib
 FONT = (".otf", ".ttf", ".woff", ".woff2")
 
 
-def font_characters(data):
-    """Code points covered by a TrueType/OpenType font, or None if the file cannot be read (woff, obfuscated)."""
+def font_ranges(data):
+    """Code point ranges covered by a TrueType/OpenType font, or None if it cannot be read (woff, obfuscated, damaged).
+
+    Fonts come from untrusted files, so ranges are compared, never expanded.
+    """
     try:
         if data[:4] not in (b"\0\1\0\0", b"OTTO", b"true"):
             return None
         tables = {data[12 + 16 * i:16 + 16 * i]: struct.unpack(">II", data[20 + 16 * i:28 + 16 * i])
                   for i in range(struct.unpack(">H", data[4:6])[0])}
         base = tables[b"cmap"][0]
-        chars = set()
-        for i in range(struct.unpack(">H", data[base + 2:base + 4])[0]):
+        count = struct.unpack(">H", data[base + 2:base + 4])[0]
+        if count > 64:
+            return None
+        ranges = []
+        for i in range(count):
             platform, _, offset = struct.unpack(">HHI", data[base + 4 + 8 * i:base + 12 + 8 * i])
             t = base + offset
             kind = struct.unpack(">H", data[t:t + 2])[0]
@@ -44,14 +50,14 @@ def font_characters(data):
                 n = struct.unpack(">H", data[t + 6:t + 8])[0] // 2
                 ends = struct.unpack(f">{n}H", data[t + 14:t + 14 + 2 * n])
                 begins = struct.unpack(f">{n}H", data[t + 16 + 2 * n:t + 16 + 4 * n])
-                for a, b in zip(begins, ends):
-                    chars.update(range(a, min(b, 0xFFFE) + 1))
+                ranges += zip(begins, ends)
             elif kind == 12:
-                for g in range(struct.unpack(">I", data[t + 12:t + 16])[0]):
-                    a, b, _ = struct.unpack(">III", data[t + 16 + 12 * g:t + 28 + 12 * g])
-                    chars.update(range(a, b + 1))
-        return chars or None
-    except (struct.error, KeyError, IndexError):
+                groups = struct.unpack(">I", data[t + 12:t + 16])[0]
+                if groups * 12 > len(data):
+                    return None
+                ranges += [struct.unpack(">II", data[t + 16 + 12 * g:t + 24 + 12 * g]) for g in range(groups)]
+        return ranges or None
+    except (struct.error, KeyError):
         return None
 
 
@@ -65,11 +71,12 @@ def useless_fonts(book, text, mode):
     for name in book.names:
         if not name.lower().endswith(FONT):
             continue
-        chars = None if name in book.obfuscated else font_characters(book.zip.read(name))
-        missing = sorted(c for c in needed if chars is not None and ord(c) not in chars)
         if mode == "drop":
             out[name] = "removed on request"
-        elif chars is None:
+            continue
+        ranges = None if name in book.obfuscated else font_ranges(book.zip.read(name))
+        missing = sorted(c for c in needed if not any(a <= ord(c) <= b for a, b in ranges or ()))
+        if ranges is None:
             out[name] = "coverage cannot be read (compressed or obfuscated font)"
         elif missing:
             out[name] = f"no glyphs for {len(missing)} letters: {''.join(missing[:12])}"

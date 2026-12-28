@@ -1,6 +1,7 @@
 """End-to-end tests: python3 -m unittest discover -s tests -v"""
 import pathlib
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -160,6 +161,31 @@ class ConvertedBook(Case):
 
     def test_original_is_never_overwritten(self):
         self.run_script("build.py", self.work, self.book, ok=False)
+
+
+class UntrustedBook(unittest.TestCase):
+    """A book may come from anywhere."""
+
+    def setUp(self):
+        sys.path.insert(0, str(SCRIPTS))
+        self.addCleanup(sys.path.remove, str(SCRIPTS))
+        sys.dont_write_bytecode = True
+
+    def test_preview_drops_active_markup(self):
+        from render import clean
+        text = clean('A <em onclick="x()">word</em> <a href="javascript:x()">link</a><script>bad()</script><svg onload="x()"><text>bad</text></svg>'
+                     '<img src="x" onerror="x()" alt="&lt;b&gt;map"/><iframe src="x">bad</iframe> &lt;script&gt; &amp; end')
+        self.assertEqual(text, "A <em>word</em> link[&lt;b&gt;map] &lt;script&gt; &amp; end")
+
+    def test_hostile_font_is_cheap(self):
+        from build import font_ranges
+        def font(sub):
+            cmap = struct.pack(">HHHHI", 0, 1, 3, 10, 12) + sub
+            return b"\0\1\0\0" + struct.pack(">HHHH", 1, 16, 0, 0) + b"cmap" + struct.pack(">III", 0, 28, len(cmap)) + cmap
+        head = struct.pack(">HHIII", 12, 0, 0, 0, 1)
+        self.assertEqual(font_ranges(font(head + struct.pack(">III", 0, 0xFFFFFFFF, 0))), [(0, 0xFFFFFFFF)])
+        self.assertIsNone(font_ranges(font(struct.pack(">HHIII", 12, 0, 0, 0, 0xFFFFFFFF))))
+        self.assertIsNone(font_ranges(b"\0\1\0\0"))
 
 
 class CleanBook(Case):
