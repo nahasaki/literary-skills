@@ -7,6 +7,7 @@ import sys
 import tempfile
 import tracemalloc
 import unittest
+import warnings
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -196,6 +197,17 @@ class UntrustedBook(unittest.TestCase):
             with zipfile.ZipFile(path, "a") as z:
                 z.writestr("OPS/x.ttf", b"x", zipfile.ZIP_BZIP2)
             with self.assertRaisesRegex(SystemExit, "compression method"):
+                self.open_book(path)
+
+    def test_repeated_file_names_are_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "book.epub"
+            sample_books.clean_book(path)
+            with zipfile.ZipFile(path, "a") as z, warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                z.writestr("OPS/x.ttf", b"x")
+                z.writestr("OPS/x.ttf", b"xx")
+            with self.assertRaisesRegex(SystemExit, "same name"):
                 self.open_book(path)
 
     def test_understated_size_does_not_unpack_a_bomb(self):

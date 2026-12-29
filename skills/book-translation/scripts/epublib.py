@@ -259,6 +259,8 @@ class Book:
         if any(m.file_size > MAX_MEMBER for m in members) or sum(m.file_size for m in members) > MAX_BOOK:
             die(f"{path}: unpacks to an unreasonable size")
         self.names = [n for n in self.zip.namelist() if not n.endswith("/")]
+        if len(set(self.names)) != len(self.names):     # every copy would be read as the last one, past the limit above
+            die(f"{path}: contains several files with the same name")
         self.obfuscated = self._encryption()
         root = parse_xml(self.text("META-INF/container.xml"))
         self.opf = next(e.get("full-path") for e in root.iter() if local(e.tag) == "rootfile")
