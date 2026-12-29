@@ -21,7 +21,7 @@ BIG = 300_000   # bytes; older readers struggle with larger documents
 
 
 def sizes(book):
-    return {d: len(book.zip.read(d)) for d in book.docs}
+    return {d: len(book.read(d)) for d in book.docs}
 
 
 def report(book):
@@ -193,7 +193,7 @@ def main():
         z.writestr(zipfile.ZipInfo("mimetype", (2000, 1, 1, 0, 0, 0)), "application/epub+zip", zipfile.ZIP_STORED)
         for name in book.names:
             if name != "mimetype" and name not in moved:
-                z.writestr(zipfile.ZipInfo(name, (2000, 1, 1, 0, 0, 0)), lib.encode(files[name]) if name in files else book.zip.read(name), zipfile.ZIP_DEFLATED)
+                z.writestr(zipfile.ZipInfo(name, (2000, 1, 1, 0, 0, 0)), lib.encode(files[name]) if name in files else book.read(name), zipfile.ZIP_DEFLATED)
     with open(a.out, "wb") as f:
         f.write(buffer.getvalue())
     print(f"wrote {a.out}; now run verify.py on it")

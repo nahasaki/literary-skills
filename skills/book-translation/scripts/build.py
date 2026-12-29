@@ -23,7 +23,6 @@ import zipfile
 import epublib as lib
 
 FONT = (".otf", ".ttf", ".woff", ".woff2")
-MAX_FONT_BYTES = 64_000_000
 MAX_FONT_RANGES = 100_000       # in all tables together; the largest real fonts stay far below
 
 
@@ -77,8 +76,7 @@ def useless_fonts(book, text, mode):
         if mode == "drop":
             out[name] = "removed on request"
             continue
-        readable = name not in book.obfuscated and book.zip.getinfo(name).file_size <= MAX_FONT_BYTES
-        ranges = font_ranges(book.zip.read(name)) if readable else None
+        ranges = None if name in book.obfuscated else font_ranges(book.read(name))
         missing = sorted(c for c in needed if not any(a <= ord(c) <= b for a, b in ranges or ()))
         if ranges is None:
             out[name] = "coverage cannot be read (compressed, obfuscated or damaged font)"
@@ -229,7 +227,7 @@ def main():
         for name in book.names:
             if name in skip:
                 continue
-            data = pathlib.Path(a.cover).read_bytes() if name == cover else lib.encode(new[name]) if name in new else book.zip.read(name)
+            data = pathlib.Path(a.cover).read_bytes() if name == cover else lib.encode(new[name]) if name in new else book.read(name)
             z.writestr(zipfile.ZipInfo(name, (2000, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
     out.write_bytes(buffer.getvalue())
     print(f"wrote {out}")

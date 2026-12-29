@@ -5,6 +5,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import tracemalloc
 import unittest
 import xml.etree.ElementTree as ET
 import zipfile
@@ -176,6 +177,46 @@ class UntrustedBook(unittest.TestCase):
         text = clean('A <em onclick="x()">word</em> <a href="javascript:x()">link</a><script>bad()</script><svg onload="x()"><text>bad</text></svg>'
                      '<img src="x" onerror="x()" alt="&lt;b&gt;map"/><iframe src="x">bad</iframe> &lt;script&gt; &amp; end')
         self.assertEqual(text, "A <em>word</em> link[&lt;b&gt;map] &lt;script&gt; &amp; end")
+
+    def open_book(self, path):
+        import epublib
+        return epublib.Book(path)
+
+    def test_oversized_and_odd_archives_are_refused(self):
+        import epublib
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "book.epub"
+            sample_books.clean_book(path)
+            limit, epublib.MAX_MEMBER = epublib.MAX_MEMBER, 100
+            try:
+                with self.assertRaisesRegex(SystemExit, "unreasonable size"):
+                    self.open_book(path)
+            finally:
+                epublib.MAX_MEMBER = limit
+            with zipfile.ZipFile(path, "a") as z:
+                z.writestr("OPS/x.ttf", b"x", zipfile.ZIP_BZIP2)
+            with self.assertRaisesRegex(SystemExit, "compression method"):
+                self.open_book(path)
+
+    def test_understated_size_does_not_unpack_a_bomb(self):
+        """The header says 10 bytes, the data unpacks to 200 MB."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "book.epub"
+            sample_books.clean_book(path)
+            with zipfile.ZipFile(path, "a") as z:
+                z.writestr("OPS/bomb.ttf", bytes(200_000_000), zipfile.ZIP_DEFLATED)
+            data = path.read_bytes()
+            at = data.rfind(b"PK\1\2", 0, data.rfind(b"OPS/bomb.ttf"))
+            path.write_bytes(data[:at + 24] + struct.pack("<I", 10) + data[at + 28:])
+            book = self.open_book(path)
+            self.addCleanup(book.zip.close)
+            tracemalloc.start()
+            try:
+                with self.assertRaisesRegex(SystemExit, "damaged"):
+                    book.read("OPS/bomb.ttf")
+                self.assertLess(tracemalloc.get_traced_memory()[1], 20_000_000)
+            finally:
+                tracemalloc.stop()
 
     def test_hostile_font_is_cheap(self):
         from build import font_ranges

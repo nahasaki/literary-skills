@@ -73,7 +73,7 @@ def structure(book, err):
     if z.testzip():
         err("damaged zip")
     first = z.infolist()[0]
-    if (first.filename, first.compress_type, z.read(first)) != ("mimetype", 0, b"application/epub+zip"):
+    if (first.filename, first.compress_type, book.read(first)) != ("mimetype", 0, b"application/epub+zip"):
         err("'mimetype' must be the first entry, uncompressed")
     if len(set(z.namelist())) != len(z.namelist()):
         err("repeated file names in the zip")

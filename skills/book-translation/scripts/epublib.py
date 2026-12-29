@@ -14,6 +14,7 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 
 SPLIT = "¶"          # inside a translated line: start a new paragraph here
@@ -29,6 +30,9 @@ XHTML_TYPES = {"application/xhtml+xml", "text/html", "application/x-dtbook+xml"}
 FONT_OBFUSCATION = {"http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"}
 # Letters that must never appear in a text in the given language. Extend in project.json.
 FORBIDDEN = {"uk": "ыэъёЫЭЪЁ", "be": "ищъИЩЪ", "bg": "ыэёіїєґЫЭЁІЇЄҐ"}
+
+MAX_MEMBER = 256_000_000     # bytes of one unpacked file
+MAX_BOOK = 1_000_000_000     # bytes of the whole unpacked book
 
 ATTRS = r"""(?:[^<>"']|"[^"]*"|'[^']*')*?"""
 TOKEN = re.compile(r"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|<!DOCTYPE[^>\[]*(?:\[.*?\])?[^>]*>"
@@ -249,6 +253,11 @@ class Book:
             self.zip = zipfile.ZipFile(self.path)
         except (OSError, zipfile.BadZipFile) as e:
             die(f"{path}: not a readable EPUB ({e})")
+        members = self.zip.infolist()
+        if any(m.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) for m in members):
+            die(f"{path}: uses a compression method that EPUB does not allow")
+        if any(m.file_size > MAX_MEMBER for m in members) or sum(m.file_size for m in members) > MAX_BOOK:
+            die(f"{path}: unpacks to an unreasonable size")
         self.names = [n for n in self.zip.namelist() if not n.endswith("/")]
         self.obfuscated = self._encryption()
         root = parse_xml(self.text("META-INF/container.xml"))
@@ -286,8 +295,20 @@ class Book:
                 found.add(urllib.parse.unquote(e.get("URI")))
         return found
 
+    def read(self, name):
+        """Contents of one file. Use this, not zip.read(): a file may unpack to far more than its header says, and
+        only sized reads stop at the declared size, which was checked when the book was opened."""
+        parts = []
+        try:
+            with self.zip.open(name) as f:
+                while part := f.read(1 << 20):
+                    parts.append(part)
+        except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+            die(f"{self.path}: {name} is damaged ({e})")
+        return b"".join(parts)
+
     def text(self, name):
-        return decode(self.zip.read(name))
+        return decode(self.read(name))
 
     @staticmethod
     def resolve(doc, href):
