@@ -7,6 +7,9 @@ Working file. Reread before every chapter; add new decisions here. `?` marks wha
 - Narrator: person, tense, distance. How the prose moves, what it avoids, where the humour is.
 - What must not be "improved": dryness, repetition, odd grammar, abrupt endings.
 
+- Rhythm of the author: terse, flowing or mixed; what the short sentences do and where they are a matter of character.
+  What the target language does to it (fewer words? no pronouns?), and what follows: where to join, where to leave the full stops alone.
+
 ## Conventions
 
 - Dialogue punctuation, quotation marks, thoughts, italics.

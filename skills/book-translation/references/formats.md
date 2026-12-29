@@ -76,6 +76,7 @@ The same script makes any other correction, for example a term changed throughou
 | `extract.py BOOK WORK --to LANG [--from LANG] [--depth N]` | cut the book into chapter files |
 | `merge.py WORK NN` | draft + ids = `target/`, refuses if a paragraph is missing |
 | `check.py WORK [NN]` | compare a chapter with the source; without `NN`, an overview of the project |
+| `rhythm.py WORK [NN]` | compare the number and length of sentences; before translation, show those of the source |
 | `render.py WORK NN [--editor]` | reading page, or the editor's copy |
 | `apply_notes.py WORK NN NOTES [DECISIONS]` | apply editor notes or corrections |
 | `build.py WORK OUT [--fonts auto/keep/drop] [--cover IMAGE] [--partial]` | make the translated EPUB |

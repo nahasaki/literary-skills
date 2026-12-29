@@ -236,6 +236,53 @@ class UntrustedBook(unittest.TestCase):
         self.assertIsNone(font_ranges(data))
 
 
+class Rhythm(Case):
+    def rhythm(self):
+        sys.path.insert(0, str(SCRIPTS))
+        self.addCleanup(sys.path.remove, str(SCRIPTS))
+        sys.dont_write_bytecode = True
+        import rhythm
+        return rhythm
+
+    def test_division_into_sentences(self):
+        sentences = self.rhythm().sentences
+        for text, lengths in {
+            "Mr. Hale met J. R. Dunn. They left.": [6, 2],
+            "So did I. Then it stopped… and began again.": [3, 6],
+            "He came. <em>She</em> left. (Nobody saw.) “Fine.” End": [2, 2, 2, 1, 1],
+            "“Who is it?” he asked.": [5],
+            "At 3.5 metres it broke.": [4],
+            "Це був я. Жив на вул. Садовій. Там тихо.": [3, 4, 2],
+            "Стало тихо.¶— Ходімо. — Він устав.": [2, 1, 2],
+            "他来了。她走了。": [1, 1],
+        }.items():
+            self.assertEqual(sentences(text), lengths, text)
+
+    def test_kept_borders_are_noticed_and_joined_ones_are_not(self):
+        rhythm = self.rhythm()
+        source = [12, 9, 11, 8]
+        kept = rhythm.summary([("1:1", False, source, [9, 4, 5, 5])] * 10)
+        self.assertRegex(kept, r"40 -> +40 +1\.00 .* 0% -> 75% +100% +reread$")
+        self.assertNotIn("reread", rhythm.summary([("1:1", False, source, [14, 13])] * 10))
+        self.assertIn("few sentences", rhythm.summary([("1:1", False, source, source)]))
+
+    def test_choppy_paragraphs_are_listed_worst_first(self):
+        rows = [("1:1", False, [9, 9, 9, 9], [4, 4, 4, 9]), ("1:2", False, [3, 3, 3], [3, 3, 3]), ("1:3", False, [9, 9, 9, 9], [4, 4, 4, 4])]
+        self.assertEqual([x.split(": ")[0] for x in self.rhythm().choppy(rows)], ["1:3", "1:1"])
+
+    def test_report_is_never_an_error(self):
+        self.translate(sample_books.converted_book, {})
+        alone = self.run_script("rhythm.py", self.work)
+        self.assertNotIn("->", alone.split("How to read")[0])           # nothing translated yet: the source alone
+        (self.work / "draft" / "02.txt").write_text(sample_books.CONVERTED["02"], "utf-8")
+        self.run_script("merge.py", self.work, "02")
+        self.assertRegex(self.run_script("rhythm.py", self.work), r"02-\S+ +\d+ -> +\d+")
+        report = self.run_script("rhythm.py", self.work, "02")
+        self.assertRegex(report, r"narration +4 -> +\d+")               # headings and '* * *' are no sentences
+        self.assertRegex(report, r"with speech +\d+ -> +\d+")
+        self.assertIn("There is no figure to reach", report)
+
+
 class CleanBook(Case):
     def test_whole_process(self):
         self.translate(sample_books.clean_book, sample_books.CLEAN)

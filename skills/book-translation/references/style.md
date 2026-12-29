@@ -8,6 +8,7 @@
 - Keep the author's voice. Where it is dry, be dry; where it is odd, do not smooth it. The usual temptation
   is to raise the temperature: stronger adjectives, more feeling, tidier endings. Resist it.
 - Watch the length and weight of sentences. A short closing line must stay short even if its words change.
+  How this works over a whole paragraph is the subject of the next section.
 - Read each scene back without looking at the original. If a sentence needs a second reading, rewrite it.
 
 An example of the difference (English to German):
@@ -17,6 +18,37 @@ An example of the difference (English to German):
 > Word for word: *Sie gab ihm einen Blick, der Milch hätte gerinnen lassen können.*
 >
 > As a German writer might put it: *Ihr Blick hätte Milch sauer werden lassen.*
+
+## Rhythm belongs to the paragraph
+
+The full stops of the original are the easiest thing to copy without noticing. Permission to join sentences is not
+enough: in one long project the instructions allowed it and the work was done by whole scenes, and still nearly every
+sentence ended where the English one did. No single sentence was wrong, but over a page the prose sounded chopped, more so than the author's.
+
+One reason is arithmetic. A language without articles, or one that leaves out pronouns, says the same thing in fewer
+words. Keep the borders, and every sentence becomes shorter than the author's. A run of short sentences
+that has also lost its "I" and "he" easily sounds like a telegram.
+
+So translate the movement of the paragraph. Before writing it, notice how it runs in the original: where it hurries,
+where it breathes, which sentence is the blow. Then place the full stops where a writer of the target language would.
+
+- **Join** where the choppiness is an accident of the two languages: small actions in a row, a look and what is seen,
+  a statement and its reason. A comma, a conjunction, a participle or a colon will do; vary them.
+- **Keep it short** where shortness does something: tension, shock, a joke, a narrator who talks like that. A terse author
+  stays terse. The aim is the author's degree of terseness, not a flowing style.
+- Divide a sentence if the target language cannot carry its length.
+- When everything around it is joined with care, the sentence left short on purpose is heard again.
+
+An example (English to Spanish, which drops pronouns):
+
+> I lock the shop at six. I walk down to the harbour. The boats are in. I count them. There are nine. There should be ten.
+>
+> Sentence by sentence: *Cierro la tienda a las seis. Bajo al puerto. Los barcos han vuelto. Los cuento. Son nueve. Deberían ser diez.*
+>
+> As a paragraph: *Cierro la tienda a las seis y bajo al puerto. Los barcos han vuelto y los cuento: son nueve. Deberían ser diez.*
+
+The narrator is still sparing with words, and the last sentence still lands. To hear the rhythm, read a page or more
+at a time; a single phrase will not show it. `rhythm.py` counts sentences and can tell you where to listen, but not what is right.
 
 ## Dialogue
 
@@ -67,6 +99,7 @@ If there is something you will not write, say exactly where and what, and offer 
 
 - Needless pronouns and possessives: many languages leave out "he" and "his" where English insists on them.
 - Passive voice and strings of nouns where the language prefers an active verb.
+- A full stop wherever the source has one, until the page reads as a string of short sentences.
 - Word order copied from the source, with the emphasis on the wrong word.
 - False friends, and dictionary equivalents that nobody uses in speech.
 - Continuous "was doing", "began to", "could see" carried over where a plain verb is enough.

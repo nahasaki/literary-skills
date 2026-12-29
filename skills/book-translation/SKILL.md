@@ -45,7 +45,7 @@ described in `references/formats.md`. If a chapter file is huge, extract again w
 
 Read all of it, in order. Endings change how beginnings must be translated: who the narrator is, which
 line returns as an echo, which pronoun would give away a secret. While reading, write `WORK/notes.md`
-from `assets/notes-template.md`: narrative voice, characters (gender, manner of speech, who addresses whom formally
+from `assets/notes-template.md`: narrative voice and the author's rhythm (terse, flowing, mixed), characters (gender, manner of speech, who addresses whom formally
 or informally), a glossary of names and terms, recurring images and jokes with the ids where they occur.
 Mark undecided renderings with `?`. For a long book, write notes after each chapter, because the reading
 will not all stay in your context.
@@ -60,6 +60,11 @@ Translate it fully, including the editor pass (step 4), so that the user judges 
 - the disputed decisions, briefly: the original, your choice, one or two alternatives, the reason. Title,
   main invented terms, names that mean something, formal or informal address between main characters;
 - how you mean to treat difficult scenes (violence, sex, slurs), if the book has them.
+
+Before you show it, read two or three pages of the narration in one go, the original first and then the translation, and listen to the rhythm.
+Copied full stops are the fault that hides best: every sentence is fine, and the page sounds chopped. `rhythm.py WORK 02` shows how
+sentences were joined and divided. Correct it now, and write what you learned under "Voice of the book" in the notes;
+found after the whole book is done, it means going through every chapter again. See "Rhythm belongs to the paragraph" in `references/style.md`.
 
 Wait for an answer. Changing a key term after one chapter is cheap, after fifteen it is not. When the user
 corrects something, work out the principle behind it, write it into the notes and correct what is finished.
@@ -86,7 +91,11 @@ For every chapter:
    Run it once per chapter; later corrections go through `apply_notes.py`, so that merging again cannot wipe out edits.
 5. `check.py WORK NN`. Fix the errors. Look at every notice: most are legitimate differences, but this is
    where a lost question or a sentence left in the source language shows up.
-6. Add new decisions to `notes.md`, with ids where a wording must be repeated exactly.
+6. `rhythm.py WORK NN` compares the number and length of sentences with the source, narration apart from paragraphs with speech.
+   'reread' means that nearly every full stop stayed where it was: read the paragraphs it lists, and a page around
+   them, by ear. It is a prompt, not an error. A terse book may rightly stay so, and there is no figure to reach; joining sentences to
+   improve one does harm. Without a chapter number it shows the whole book, where a fault common to all chapters is easiest to see.
+7. Add new decisions to `notes.md`, with ids where a wording must be repeated exactly.
 
 Translate chapters in order and by the same mind. Handing chapters to parallel translators gives every
 character several voices and every term several names.
@@ -108,6 +117,8 @@ does not see it stumbles where a reader would. So:
    is usually right that something is wrong, and less often right about how to mend it. A suggestion may read
    better and say something else. Reject notes that smooth out the author's deliberate strangeness, and leave
    alone what already sounds good.
+   A remark on rhythm is for you to weigh too: the author may have wanted the short sentences. If the editor describes a longer
+   chopped passage, go through all of it, not only the examples quoted.
 6. Write what you did not accept as is into a decisions file and apply:
    `apply_notes.py WORK NN WORK/editor/NN.notes.txt WORK/editor/NN.decisions.txt`. Then run
    `check.py` again, and `render.py` if the user reads the previews.

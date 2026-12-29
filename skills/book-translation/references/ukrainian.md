@@ -53,6 +53,24 @@ Read together with `style.md`. The spelling rules are those of the 2019 orthogra
 - Alternate у/в, і/й, з/із/зі for euphony.
 - Single-word verbs beat calques of phrasal verbs, and Ukrainian idioms beat translated ones: "it's raining cats and dogs" is «ллє як з відра».
 
+## Rhythm
+
+Ukrainian has no articles and drops many pronouns, so a translation from English has noticeably fewer words, often by a fifth or
+a quarter. If the full stops stay where they were, the sentences come out shorter than the author's, and the prose sounds
+chopped. Leaving out pronouns, right in itself, makes it worse: several bare verbs in a row read like a telegram.
+The cure is not to put the pronouns back but to join (і, й, а, та, a participle in -чи or -ши, a colon, a dash) where nothing asks for the pause.
+
+> I put the kettle on. The radio is silent. I look out at the yard. Snow has covered the steps. Nobody has been here since
+> morning. I take the letter out of my pocket. I do not open it.
+>
+> Sentence by sentence: «Ставлю чайник. Радіо мовчить. Визираю на подвір’я. Сніг засипав сходи. Від ранку тут нікого не було.
+> Дістаю з кишені листа. Не розпечатую.»
+>
+> As a paragraph: «Ставлю чайник і визираю на подвір’я. Радіо мовчить, сходи засипало снігом, від ранку тут нікого не
+> було. Дістаю з кишені листа. Не розпечатую.»
+
+The end stays short because the narrator is stalling there; the rest had no reason to be. See also "Rhythm belongs to the paragraph" in `style.md`.
+
 ## Calques from English
 
 | Avoid | Better |

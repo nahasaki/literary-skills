@@ -9,9 +9,10 @@
 Machine translations of novels usually fail in the same way: each sentence is correct, and the book is unreadable.
 This skill makes Claude work the way a careful translator and a publishing house do:
 
-1. It reads the whole book first and writes notes: voice, characters, who is on formal terms with whom, glossary, recurring images.
+1. It reads the whole book first and writes notes: voice, rhythm, characters, who is on formal terms with whom, glossary, recurring images.
 2. It translates one chapter and stops, so that you can judge the prose and settle the disputed names.
-3. It translates the rest in order, by whole scenes, rereading the notes before each chapter.
+3. It translates the rest in order, by whole scenes, rereading the notes before each chapter, and listens to
+   the rhythm of whole paragraphs, so that copied full stops do not chop up the prose.
 4. Every chapter goes to an editor, a separate agent that **never sees the original** and lists the places where a reader would
    stumble. The translator checks each remark against the original.
 5. Scripts put the book together and prove that no paragraph was lost. They never write any of the text.
